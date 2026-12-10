@@ -7,10 +7,10 @@ library(ggplot2)
 metrics <- read.csv("results/accuracy/accuracy_benchmark_metrics.csv")
 
 # Check the number of rows and columns.
-dim(metrics)
+print(dim(metrics))
 
 # Check how many results there are for each sample size and method.
-table(metrics$total_samples, metrics$method)
+print(table(metrics$total_samples, metrics$method))
 
 # Calculate the mean results for each sample size and method.
 accuracy_mean <- aggregate(
@@ -34,7 +34,7 @@ accuracy_summary <- merge(
   suffixes = c("_mean", "_sd"))
 
 # Display the summary table.
-accuracy_summary
+print(accuracy_summary)
 
 # Save the summary table as a CSV file.
 write.csv(accuracy_summary, 

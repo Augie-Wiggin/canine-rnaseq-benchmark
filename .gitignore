@@ -49,3 +49,6 @@ po/*~
 rsconnect/
 
 .DS_Store
+
+/data/accuracy/*.rds
+/results/accuracy/method_results/*.csv
