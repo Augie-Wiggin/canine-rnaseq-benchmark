@@ -8,7 +8,7 @@ library(ggplot2)
 runtime_results <- read.csv("results/runtime/runtime_memory_results.csv")
 
 # Check the number of rows and columns in the results table.
-dim(runtime_results)
+print(dim(runtime_results))
 
 # Add the total sample size based on each dataset's name.
 runtime_results$total_samples <- 10
@@ -23,7 +23,7 @@ runtime_results$total_samples[
   grepl("samples10000_", runtime_results$dataset)] <- 10000
 
 # Check that all four sample sizes are included.
-table(runtime_results$total_samples)
+print(table(runtime_results$total_samples))
 
 # Calculate the average runtime and memory for each method and sample size.
 runtime_summary <- aggregate(
@@ -43,7 +43,7 @@ runtime_summary$average_memory_GB <-
   runtime_summary$average_memory_MB / 1000
 
 # Display and save the summary table.
-runtime_summary
+print(runtime_summary)
 
 write.csv(
   runtime_summary,
@@ -76,7 +76,7 @@ runtime_plot <- ggplot(
     labels = c("10", "100", "1,000", "10,000")) +
   labs(
     title = "Runtime by Total Sample Size",
-    x = "Total Sample Size",
+    x = "Total Sample Size (log10 scale)",
     y = "Average Runtime (Seconds)",
     color = "Method") +
   theme_minimal() +
@@ -111,7 +111,7 @@ memory_plot <- ggplot(
     labels = c("10", "100", "1,000", "10,000")) +
   labs(
     title = "Memory Usage by Total Sample Size",
-    x = "Total Sample Size",
+    x = "Total Sample Size (log10 scale)",
     y = "Average Memory (GB)",
     color = "Method") +
   theme_minimal() +
