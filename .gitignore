@@ -53,3 +53,4 @@ rsconnect/
 /data/accuracy/*.rds
 /results/accuracy/method_results/*.csv
 /data/runtime/*.rds
+/results/canine_data/*_canine_results.csv

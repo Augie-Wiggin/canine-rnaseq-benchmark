@@ -1,0 +1,4 @@
+"Method","DEGs (FDR < 0.05 and |log2FC| >= 1.5)"
+"DESeq2",998
+"edgeR",849
+"limma-voom",1142
