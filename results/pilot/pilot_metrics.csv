@@ -1,0 +1,4 @@
+"method","true_positive","false_positive","false_negative","true_negative","precision","recall","specificity","observed_fdr"
+"DESeq2",62,9,38,891,0.873239436619718,0.62,0.99,0.126760563380282
+"edgeR",54,0,46,900,1,0.54,1,0
+"limma-voom",47,1,53,899,0.979166666666667,0.47,0.998888888888889,0.0208333333333333

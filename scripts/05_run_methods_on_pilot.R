@@ -16,16 +16,17 @@ counts <- pilot_data@count.matrix
 sample_info <- pilot_data@sample.annotations
 
 # Check the data dimensions, group labels, and first few counts.
-dim(counts)
-table(sample_info$condition)
-head(counts)
+print(dim(counts))
+print(table(sample_info$condition))
+print(head(counts))
 
 # Replace compcodeR's numeric group labels with readable names.
 # Condition 2 will be compared with Condition 1.
 sample_info$group <- factor(
   sample_info$condition,
   levels = c(1, 2),
-  labels = c("condition_1", "condition_2"))
+  labels = c("condition_1", "condition_2")
+)
 
 # Match each sample-information row to its count-matrix column.
 rownames(sample_info) <- colnames(counts)
@@ -41,22 +42,23 @@ design <- model.matrix(~ group, data = sample_info)
 dds <- DESeqDataSetFromMatrix(
   countData = counts,
   colData = sample_info,
-  design = ~ group)
+  design = ~ group
+)
 
 # Run the DESeq2 analysis.
 dds <- DESeq(dds)
 
-# Test whether expression differs between condition 2 and condition 1.
-deseq2_results <- results( dds,
-  contrast = c("group", "condition_2", "condition_1"))
+# Test condition 2 against condition 1.
+# Use the same 0.05 threshold applied to the pilot adjusted p-values.
+deseq2_results <- results(
+  dds,
+  contrast = c("group", "condition_2", "condition_1"),
+  alpha = 0.05
+)
 
-# Sort the results by adjusted p-value. 
-# Put the smallest adjusted p-values at the top.
-deseq2_results <- deseq2_results[order(deseq2_results$padj),]
-
-# Show the first 10 rows as a preview.
-# The complete results table is saved near the end of this script.
-head(deseq2_results, 10)
+# Sort by adjusted p-value and display the first 10 rows.
+deseq2_results <- deseq2_results[order(deseq2_results$padj), ]
+print(head(deseq2_results, 10))
 
 # -------------------------
 # edgeR
@@ -65,24 +67,20 @@ head(deseq2_results, 10)
 # Create an edgeR object.
 dge <- DGEList(
   counts = counts,
-  group = sample_info$group)
+  group = sample_info$group
+)
 
 # Normalize library sizes and estimate dispersion.
 dge <- calcNormFactors(dge)
 dge <- estimateDisp(dge, design)
 
-# Fit the edgeR model.
+# Fit the edgeR model and test condition 2 against condition 1.
 fit <- glmQLFit(dge, design)
+edger_test <- glmQLFTest(fit, coef = 2)
 
-# Test condition 2 against condition 1.
-edger_test <- glmQLFTest( fit, coef = 2)
-
-# Extract the complete edgeR results table.
-# $table selects the table stored inside the topTags result.
+# Extract the complete edgeR results table and display the top 10 genes.
 edger_results <- topTags(edger_test, n = Inf)$table
-
-# Display the 10 highest-ranked genes.
-head(edger_results, 10)
+print(head(edger_results, 10))
 
 # -------------------------
 # limma-voom
@@ -90,24 +88,20 @@ head(edger_results, 10)
 
 # Use the normalized edgeR object as input to voom.
 # voom prepares count data for limma's linear-model analysis.
-voom_data <- voom(
-  dge,
-  design,
-  plot = FALSE)
+voom_data <- voom(dge, design, plot = FALSE)
 
 # Fit and moderate the linear model.
 limma_fit <- lmFit(voom_data, design)
 limma_fit <- eBayes(limma_fit)
 
-# Save the complete limma-voom result table.
+# Save the complete limma-voom result table and display the top 10 genes.
 limma_results <- topTable(
   limma_fit,
   coef = 2,
   number = Inf,
-  sort.by = "P")
-
-# Display the 10 highest-ranked genes.
-head(limma_results, 10)
+  sort.by = "P"
+)
+print(head(limma_results, 10))
 
 # Create the pilot-results folder if needed.
 if (!dir.exists("results/pilot")) {

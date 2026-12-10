@@ -1,10 +1,12 @@
 # This script creates one pilot RNA-seq dataset with compcodeR.
 # The simulated data include known differentially expressed genes.
-# The settings follow the compcodeR vignette's general approach,
-# with project-specific values for this initial test.
+# These pilot data are separate from the final accuracy benchmark.
 
 # Load compcodeR.
 library(compcodeR)
+
+# Use a fixed seed so the pilot dataset can be regenerated.
+set.seed(123)
 
 # Generate one simulated dataset.
 pilot_data <- generateSyntheticData(
@@ -19,31 +21,28 @@ pilot_data <- generateSyntheticData(
   filter.threshold.total = 1,
   filter.threshold.mediancpm = 0,
   fraction.non.overdispersed = 0,
-  output.file = "data/compcodeR_pilot_dataset.rds")
+  output.file = "data/compcodeR_pilot_dataset.rds"
+)
 
 # A compData object stores different parts of the simulation
 # in separate slots. Show the names of those slots.
-slotNames(pilot_data)
+print(slotNames(pilot_data))
 
-# The @ symbol opens a named slot inside the compData object.
-# This line checks the number of genes and samples.
-dim(pilot_data@count.matrix)
+# Check the number of genes and samples.
+print(dim(pilot_data@count.matrix))
 
 # Check the number of samples in each simulated group.
-table(pilot_data@sample.annotations$condition)
+print(table(pilot_data@sample.annotations$condition))
 
-# Identify the genes labeled as truly differentially expressed.
-# This creates a TRUE/FALSE value for each gene.
+# Identify and count the genes labeled as differentially expressed.
 true_de <- pilot_data@variable.annotations$differential.expression == 1
-
-# Count the number of TRUE values.
-sum(true_de)
+print(sum(true_de))
 
 # Display the names of the first few known DE genes.
-head(rownames(pilot_data@count.matrix)[true_de])
+print(head(rownames(pilot_data@count.matrix)[true_de]))
 
 # Display the first few rows of the count matrix.
-head(pilot_data@count.matrix)
+print(head(pilot_data@count.matrix))
 
 # Check whether the compData object is valid.
-check_compData(pilot_data)
+print(check_compData(pilot_data))

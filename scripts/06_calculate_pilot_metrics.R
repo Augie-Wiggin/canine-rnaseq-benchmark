@@ -26,8 +26,8 @@ true_de_genes <- rownames(pilot_data@count.matrix)[true_de]
 length(true_de_genes)
 head(true_de_genes)
 
-# NA means that an adjusted p-value was not available.
-# The is.na() check prevents missing values from being included.
+# Genes with an NA adjusted p-value are not counted as significant calls.
+# They remain in the full gene set and are treated as not called.
 
 # Identify genes called significant by DESeq2.
 deseq2_called <- rownames(deseq2_results)[
@@ -222,7 +222,7 @@ pilot_metrics <- rbind(
   limma_metrics)
 
 # Display the comparison.
-pilot_metrics
+print(pilot_metrics)
 
 # Save the combined metrics table.
 write.csv(
