@@ -1,234 +1,268 @@
-# Canine RNA-seq Differential-Expression Benchmark
+# Benchmarking RNA-seq Differential-Expression Methods
 
-Benchmarking DESeq2, edgeR, and limma-voom using simulated and canine lymphoma RNA-seq data.
+This project compares **DESeq2**, **edgeR**, and **limma-voom** for identifying differentially expressed genes (DEGs) in RNA-seq count data. It evaluates the methods using simulated data with known results, measures their runtime and memory use at different sample sizes, and applies them to canine whole-blood RNA-seq data.
 
 ## Project overview
 
-This project compares three R/Bioconductor methods for identifying differentially expressed genes from RNA-seq count data. It investigates how DESeq2, edgeR, and limma-voom compare when analyzing the same datasets.
+The project has three analysis parts:
 
-The methods will first be tested using simulated RNA-seq data where the truly differentially expressed genes are known. This makes it possible to evaluate how well each method identifies the expected genes. The methods will then be applied to a real canine lymphoma dataset so their results can be compared in a biological setting.
+1. **Simulated accuracy benchmark:** The methods analyze simulated datasets where the genes designated as differentially expressed are known. Their significant-gene calls can therefore be compared with those labels.
+2. **Runtime and memory benchmark:** The methods are run on a separate set of simulated datasets with sample sizes from 10 to 10,000. Elapsed time and peak memory are measured for each run.
+3. **Canine lymphoma analysis:** The methods analyze the same canine count matrix, comparing lymphoma samples with non-lymphoma samples. Since the true differential-expression status is unknown for this real dataset, this part compares method results but does not measure accuracy.
 
-## Background
+The scripts and measurements are organized to make it possible to reproduce the analyses from the project directory. The benchmark results describe these data and the computer used for this project; they do not establish a universal ranking of the methods.
 
-Canine lymphoma is one of the most common cancers diagnosed in dogs. It affects lymphocytes, which are cells involved in the immune system. Studying gene-expression patterns in lymphoma can help researchers examine which genes may be associated with the disease.
+## Main results
 
-RNA sequencing, or RNA-seq, measures gene activity by sequencing RNA molecules and counting the fragments assigned to each gene. These counts are organized into a matrix, with genes as rows and biological samples as columns.
+In the simulated accuracy benchmark, mean recall increased with sample size for all three methods. At 100 total samples, DESeq2 and edgeR detected about 96% of the 100 genes designated as differentially expressed.
 
-For example, a simplified count matrix might look like this:
+| Total samples | Method | Mean precision | Mean recall |
+|---:|---|---:|---:|
+| 14 | DESeq2 | 0.852 | 0.590 |
+| 14 | edgeR | 0.898 | 0.526 |
+| 14 | limma-voom | 0.928 | 0.488 |
+| 50 | DESeq2 | 0.939 | 0.866 |
+| 50 | edgeR | 0.932 | 0.872 |
+| 50 | limma-voom | 0.965 | 0.832 |
+| 100 | DESeq2 | 0.927 | 0.958 |
+| 100 | edgeR | 0.912 | 0.960 |
+| 100 | limma-voom | 0.938 | 0.912 |
 
-| Gene | sample_1 | sample_2 | sample_3 |
-|---|---:|---:|---:|
-| gene_1 | 120 | 98 | 210 |
-| gene_2 | 45 | 51 | 49 |
-| gene_3 | 300 | 275 | 410 |
+At 10,000 samples, limma-voom had the shortest average runtime (7.38 seconds). edgeR had the lowest average peak memory use (0.85 GB), while DESeq2 had the highest (2.10 GB).
 
-Each row represents a gene. Each sample column contains the number of sequencing fragments assigned to that gene.
+In the canine analysis, 998 DESeq2 rows, 849 edgeR rows, and 1,142 limma-voom rows met the project’s adjusted-p-value/FDR and fold-change cutoffs. These counts show that the methods returned different results on the same data. They do not show which method was more accurate because the canine dataset has no known DE labels.
 
-Differential-expression analysis uses this count matrix to test whether gene expression differs between biological groups. In this project, the main comparison is between blood samples from dogs with lymphoma and dogs in the non-lymphoma comparison group.
+## Methods compared
 
-A higher average count does not automatically mean that a gene is differentially expressed. Statistical methods must account for variation between samples and adjust the results because many genes are tested at the same time.
+The methods use different approaches to model RNA-seq counts. As a result, their output tables use different column names for similar measurements. This project used the corresponding columns below when applying the shared cutoffs.
 
-## Benchmarking approach
+| Feature | DESeq2 | edgeR | limma-voom |
+|---|---|---|---|
+| Normalization / model | Median-of-ratios normalization / negative-binomial model | TMM normalization / negative-binomial model with quasi-likelihood testing | TMM normalization / voom-weighted linear model with empirical Bayes moderation |
+| Average expression | `baseMean` | `logCPM` | `AveExpr` |
+| Log2 fold change | `log2FoldChange` | `logFC` | `logFC` |
+| Raw p-value | `pvalue` | `PValue` | `P.Value` |
+| Adjusted p-value or FDR | `padj` | `FDR` | `adj.P.Val` |
 
-Benchmarking means comparing different methods under the same conditions. In this project, DESeq2, edgeR, and limma-voom will analyze the same RNA-seq count data and use the same sample-group information. Their results will be compared based on the genes they identify and how closely they agree. Runtime and memory use will also be examined later in the project. The goal is not to claim that one method is always best, but to understand how the methods behave when analyzing the same data.
+For the simulated accuracy benchmark, a gene was called significant when its adjusted p-value or FDR was below 0.05. For the canine comparison, a gene row had to meet that same adjusted-p-value/FDR cutoff and have an absolute log2 fold change of at least 1.5.
 
-The correct answer is usually unknown for a real biological dataset, which makes accuracy difficult to measure directly. Simulated data provides a controlled solution because the truly differentially expressed genes are known in advance. The results from each method can then be compared with that known truth using measures such as precision, recall, and false discovery rate.
+## Repository layout
 
-## Tools
-
-The project uses three differential-expression workflows and one simulation package. DESeq2, edgeR, and limma-voom are the methods being compared. compcodeR will support the simulation part of the project by creating datasets with known differential-expression truth.
-
-### DESeq2
-
-DESeq2 is an R/Bioconductor package designed for differential-expression analysis of unnormalized RNA-seq count data. It uses a negative-binomial model to account for variability in sequencing counts. Its results include estimated fold changes, p-values, and adjusted p-values for each gene.
-
-### edgeR
-
-edgeR is an R/Bioconductor package for analyzing sequencing count data. It also models count variability using a negative-binomial framework, but it uses a different statistical workflow from DESeq2. This project uses edgeR's quasi-likelihood approach for the preliminary analysis.
-
-### limma-voom
-
-limma-voom is a workflow that uses the limma package together with the voom transformation. Voom transforms the count data while estimating the precision of each observation. The limma framework then fits linear models and applies empirical Bayes moderation to make the results more stable, especially when the number of samples is limited.
-
-### compcodeR
-
-compcodeR is a simulation package for generating RNA-seq count data. It is not one of the three differential-expression methods being benchmarked. Instead, it will be used to create simulated datasets in which the truly differentially expressed genes are known. These known genes will serve as the reference truth when method accuracy is evaluated.
-
-## Installation
-
-The required software can be installed from within R. BiocManager is used to install packages from Bioconductor, which is the software repository that contains DESeq2, edgeR, limma, and compcodeR.
-
-Install BiocManager first:
-
-```r
-install.packages("BiocManager")
+```text
+canine-rnaseq-benchmark/
+├── data/
+│   ├── GSE196186_Raw_gene_counts_matrix.tsv   # Download separately from GEO
+│   ├── accuracy/                              # Simulated accuracy datasets
+│   └── runtime/                               # Simulated runtime datasets
+├── figures/                                   # Plots generated by the scripts
+├── results/
+│   ├── accuracy/                              # Accuracy metrics and summary
+│   ├── canine_data/                            # Canine results and DEG comparison
+│   ├── pilot/                                 # Optional pilot results
+│   └── runtime/                               # Runtime and memory measurements
+├── scripts/                                   # Numbered R scripts
+└── canine-rnaseq-benchmark.Rproj
 ```
-Then install the required Bioconductor packages:
 
-```r
-BiocManager::install(c("DESeq2", "edgeR", "limma", "compcodeR"))
-```
-The current scripts were tested using:
-
-- R 4.5.2
-- DESeq2 1.50.2
-- edgeR 4.8.2
-- limma 3.66.0
-- compcodeR 1.46.0
-
-All four packages loaded successfully during the package diagnostic test.
+The `.gitignore` excludes large simulated `.rds` files and intermediate method-result files. These files are generated by the scripts. Summary tables and figures are saved under `results/` and `figures/`.
 
 ## Data
 
-This project uses two types of RNA-seq count data. Simulated data will be used to evaluate method accuracy when the true differentially expressed genes are known. Real canine lymphoma data will be used to compare the methods in a biological setting where the complete truth is not known.
+### Simulated data
 
-### Real canine lymphoma dataset
+The simulations were generated with **compcodeR**. Both simulation workflows used 1,000 genes and 100 designated DE genes. Samples were split evenly between two conditions.
 
-The real-data analysis will use GEO dataset GSE196186. This dataset contains whole-blood RNA-seq count data from seven dogs with lymphoma and seven dogs in a non-lymphoma comparison group.
+The accuracy benchmark contains 15 datasets: five independently generated datasets at each total sample size of 14, 50, and 100. The runtime and memory benchmark uses a separate set of 12 datasets: three datasets at each total sample size of 10, 100, 1,000, and 10,000.
 
-The non-lymphoma samples should not be interpreted as seven healthy controls because the comparison group includes dogs with other medical conditions. This is an important limitation when interpreting biological differences between the groups.
+The simulation settings were:
 
-The count matrix can be downloaded from the [GEO GSE196186 record](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE196186). The associated study is Sheet et al. (2022), available through [PubMed](https://pubmed.ncbi.nlm.nih.gov/35835403/).
+- `seqdepth = 1e7`
+- `fraction.upregulated = 0.5`
+- `between.group.diffdisp = FALSE`
+- `filter.threshold.total = 1`
+- `filter.threshold.mediancpm = 0`
+- `fraction.non.overdispersed = 0`
 
-The raw count matrix is not currently stored in this repository. After downloading it from GEO, place it at:
+The scripts set a seed for each dataset using its replicate identifier and sample size. The accuracy benchmark uses `samples_per_group * 1000 + replicate_id`. The runtime benchmark uses `total_samples * 1000 + replicate_id`. This makes each simulated dataset reproducible with the same code, settings, and software environment. The accuracy benchmark holds its simulation settings constant while sample size changes, so its results apply to that design.
+
+### Canine lymphoma data
+
+The real-data analysis uses the whole-blood gene-count matrix from [GEO series GSE196186](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE196186), associated with the canine lymphoma study by [Sheet et al. (2022)](https://pubmed.ncbi.nlm.nih.gov/35835403/). The analysis compares seven lymphoma samples with seven non-lymphoma samples. The non-lymphoma group includes dogs with other medical conditions and should not be interpreted as a group of confirmed healthy controls.
+
+The count matrix is not included in this repository. Download the raw gene-count matrix from the GEO record and save it with this exact filename and path:
 
 ```text
 data/GSE196186_Raw_gene_counts_matrix.tsv
 ```
 
-## How to run the scripts
+Script 01 skips the first processing-information line, selects the 14 study samples (L1–L7 and N1–N7), and labels the groups. It then checks the count matrix and sample information. The analyzed matrix contains 30,951 gene rows and 14 sample columns.
 
-Opening the project helps R use the correct project folder when reading files. The current scripts are stored in the main repository folder.
+GEO describes the samples as seven pairs, but the project’s model includes group only and does not account for pairing. The downloaded matrix also differs from the gene set reported by the published study. The filtering and annotation steps used to produce the study’s smaller gene set could not be reproduced from the available project materials.
 
-In RStudio, run each script from the project directory using the `source()` command. The `source()` function reads the script and runs its code.
+## Software and installation
 
-### `01_inspect_data.R`
+The analyses were run with **R 4.5.2** and **Bioconductor 3.22**. Bioconductor 3.22 was designed for R 4.5. The methods and simulation packages were:
 
-Before running this script, download the GSE196186 count matrix from GEO. Place the file at:
-```text
-data/GSE196186_Raw_gene_counts_matrix.tsv
-```
-Run the script with:
+| Package | Tested version | Use |
+|---|---:|---|
+| DESeq2 | 1.50.2 | Negative-binomial differential-expression analysis |
+| edgeR | 4.8.2 | TMM normalization and quasi-likelihood testing |
+| limma | 3.66.0 | Linear modeling and empirical Bayes moderation |
+| compcodeR | 1.46.0 | Simulating RNA-seq data with known DE labels |
+| ggplot2 | Version not recorded | Creating summary plots |
+
+Install R 4.5.2, then install the R packages from an R session:
+
 ```r
-source("01_inspect_data.R")
+install.packages("BiocManager")
+BiocManager::install(version = "3.22")
+BiocManager::install(c("DESeq2", "edgeR", "limma", "compcodeR"))
+install.packages("ggplot2")
 ```
-This script reads the count matrix and selects the 14 samples used in the study. It then creates a table describing each sample’s group and checks whether the data has the expected dimensions, missing values, negative counts, non-integer counts, or mismatched sample names. The results are printed in the R console.
 
-### `02_package_diagnostics.R`
+Check the installed versions with:
 
-Run the package diagnostic script with:
 ```r
-source("02_package_diagnostics.R")
+R.version.string
+
+vapply(
+  c("DESeq2", "edgeR", "limma", "compcodeR", "ggplot2"),
+  function(package) as.character(packageVersion(package)),
+  character(1)
+)
 ```
-This script prints the R version used for the project. It then loads DESeq2, edgeR, limma, and compcodeR and prints the installed version of each package. A successful run confirms that the required packages are installed and available in the current R environment.
 
-### `03_test_de_methods.R`
+The version check is also available in `scripts/02_package_diagnostics.R`. Package releases can change. For the closest match to the reported results, use the R and package versions listed above.
 
-Run the preliminary differential-expression test with:
+## Running the analyses
+
+Open `canine-rnaseq-benchmark.Rproj` in RStudio. This sets the project directory as the working directory. The scripts use paths relative to the project root, so run them from there.
+
+A script can be run in RStudio with `source()`. For example:
+
 ```r
-source("03_test_de_methods.R")
+source("scripts/02_package_diagnostics.R")
 ```
-This script creates a small synthetic RNA-seq count matrix with 100 genes and 8 samples. Four samples are assigned to the non-lymphoma group, and four samples are assigned to the lymphoma group. The script intentionally increases the counts for the first 10 genes in the lymphoma samples. These genes are therefore the known differentially expressed genes in this preliminary test.
 
-The script then gives the same count matrix to DESeq2, edgeR, and limma-voom. Each method produces a result table and prints its 10 highest-ranked genes. The first 10 genes should generally rank highly, although other genes may also appear because the dataset contains random variation.
+The canine data file is needed for Scripts 01 and 15–16. The simulated accuracy and runtime workflows can be run separately after installing the required packages.
 
-#### Expected results for `03_test_de_methods.R`:
+### 1. Check the data and software
 
-The main output columns are summarized below:
+After placing the canine count matrix at the path described above, run:
 
-| Method | Important columns | What they mean |
-|---|---|---|
-| DESeq2 | `log2FoldChange`, `pvalue`, `padj` | The fold-change column shows the direction and size of the difference. `pvalue` is the unadjusted result, and `padj` is the adjusted result. |
-| edgeR | `logFC`, `logCPM`, `PValue`, `FDR` | `logFC` shows the estimated fold change. `logCPM` describes average expression. `PValue` is unadjusted, and `FDR` is adjusted. |
-| limma-voom | `logFC`, `AveExpr`, `P.Value`, `adj.P.Val` | `logFC` shows the estimated fold change. `AveExpr` describes average expression after voom. `P.Value` is unadjusted, and `adj.P.Val` is adjusted. |
-
-In the current scripts, all three methods use the Benjamini-Hochberg adjustment by default. The adjusted values account for testing many genes at the same time. Genes with an adjusted value below 0.05 will generally be considered statistically significant.
-
-### `04_simulate_compcodeR.R`
-
-Run the pilot simulation with:
 ```r
-source("04_simulate_compcodeR.R")
+source("scripts/01_inspect_data.R")
+source("scripts/02_package_diagnostics.R")
 ```
-This script uses compcodeR to create one simulated RNA-seq dataset with seven samples in each group and 100 known differentially expressed genes. The script saves the simulated dataset as:
-```text
-data/compcodeR_pilot_n7_repl1.rds
-```
-It then checks the count matrix, sample groups, number of known DE genes, and validity of the simulated data object. A diagnostic report is also created for the pilot simulation.
 
-### `05_run_methods_on_pilot.R`
+Script 01 checks the input file, count matrix dimensions and values, gene IDs, group sizes, and sample ordering. Script 02 reports the R and package versions and checks that the required packages load.
 
-Run the three differential-expression methods on the saved compcodeR pilot dataset:
+### 2. Run the simulated accuracy benchmark
+
+Run:
+
 ```r
-source("05_run_methods_on_pilot.R")
+source("scripts/07_run_accuracy_benchmark.R")
+source("scripts/08_summarize_accuracy_results.R")
 ```
-This script reads the pilot dataset created by 04_simulate_compcodeR.R. It gives the same count matrix and sample information to DESeq2, edgeR, and limma-voom.
 
-The script prints the 10 highest-ranked genes from each method and saves the complete result tables in the pilot results folder:
+Script 07 generates the 15 accuracy datasets, runs all three methods on each dataset, and compares significant-gene calls with the known simulation labels. It produces 45 method runs. A gene is called significant when its adjusted p-value or FDR is below 0.05. The script calculates true positives, false positives, false negatives, true negatives, precision, recall, specificity, and observed false discovery rate.
 
-```text
-results/pilot/deseq2_pilot_results.csv
-results/pilot/edger_pilot_results.csv
-results/pilot/limma_voom_pilot_results.csv
-```
-The methods may rank genes differently because they use different statistical models. However, the results can be compared because all three methods analyze the same simulated dataset and the same sample groups.
+Genes with missing adjusted p-values are not called significant. They remain in the full gene set when confusion-matrix counts are calculated. DESeq2’s `results()` call uses its default `alpha = 0.1` for independent filtering; the gene-call cutoff remains 0.05.
 
-### `06_calculate_pilot_metrics.R`
-Calculate pilot performance metrics with:
-```r
-source("06_calculate_pilot_metrics.R")
-```
-This script reads the three complete result tables and the known DE-gene labels stored by compcodeR. It uses an adjusted p-value cutoff of 0.05 to identify the genes called significant by each method.
+Script 08 calculates the mean and standard deviation across the five datasets at each sample size. It creates the accuracy summary table and the precision and recall plots.
 
-The script compares each method's results with the known compcodeR truth:
-
-| Result category | What it means |
+| Paper item | Output |
 |---|---|
-| True positive | The method called a gene significant, and the gene is truly DE. |
-| False positive | The method called a gene significant, but the gene is not truly DE. |
-| False negative | The gene is truly DE, but the method did not call it significant. |
-| True negative | The gene is not truly DE, and the method did not call it significant. |
+| Table 1: mean accuracy metrics | `results/accuracy/accuracy_summary.csv` |
+| Figure 1: mean precision | `figures/accuracy_precision_by_sample_size.png` |
+| Figure 2: mean recall | `figures/accuracy_recall_by_sample_size.png` |
+| Per-dataset metrics | `results/accuracy/accuracy_benchmark_metrics.csv` |
 
-The script then calculates the following performance measures:
+### 3. Run the runtime and memory benchmark
 
-| Measure | Formula | What it shows |
-|---|---|---|
-| Precision | `true positives / (true positives + false positives)` | How many genes called significant were truly DE. |
-| Recall | `true positives / (true positives + false negatives)` | How many of the known DE genes were found. |
-| Observed false discovery rate | `false positives / (true positives + false positives)` | The proportion of significant calls that were false positives. |
+The runtime workflow uses macOS `/usr/bin/time -l` to measure elapsed time and peak resident memory for each method in a separate R process. Run the scripts from the project root on macOS:
 
-The combined pilot metrics are saved as:
-```text
-results/pilot/pilot_metrics.csv
+```r
+source("scripts/09_runtime_memory_benchmark_dataset.R")
+source("scripts/13_run_runtime_memory_benchmark.R")
+source("scripts/14_summarize_runtime_memory_results.R")
 ```
-The pilot metrics are an initial workflow check. The main benchmark will repeat this process across the planned simulated datasets and compare method performance across multiple replicates.
 
-## Current progress
+Script 09 generates the 12 runtime datasets. Script 13 launches Scripts 10, 11, and 12 for every dataset, for 36 runs total. It saves each measurement after the method finishes. Script 14 averages the three datasets for each method and sample size, then creates the summary table and plots.
 
-- Created and organized the GitHub repository.
-- Selected DESeq2, edgeR, limma-voom, compcodeR, and GSE196186.
-- Created and tested scripts for inspecting data and checking packages.
-- Recorded the R and package versions.
-- Created and tested a small script that runs all three methods on synthetic data.
-- Created and validated a compcodeR pilot simulation with known differentially expressed genes.
-- Ran DESeq2, edgeR, and limma-voom on the compcodeR pilot dataset.
-- Calculated pilot precision, recall, and observed false discovery rate for all three methods.
+Scripts 10–12 are helper scripts called by Script 13. They receive a dataset name as a command-line argument and generally should not be sourced by themselves in RStudio.
 
-## Planned work
+The elapsed time includes R startup, package loading, data reading, and analysis. Peak memory is the maximum resident set size of the full R process. These are empirical measurements from one computer, not theoretical time- or space-complexity estimates. The timing command is macOS-specific; another operating system would require an equivalent process-level timing and memory command and updates to the measurement code.
 
-- Use compcodeR to create simulated RNA-seq datasets with known DE genes.
-- Test the methods with different sample sizes, including 7 and 15 samples per group.
-- Run DESeq2, edgeR, and limma-voom on the same simulated datasets.
-- Compare how well each method finds the known DE genes.
-- Measure runtime and memory using datasets scaled by factors of 10, 100, 1000, and 10000, with 3 replicates at each size until the tools begin to struggle or crash.
-- Apply the methods to the canine lymphoma dataset and compare the results.
+| Paper item | Output |
+|---|---|
+| Runtime measurements for all runs | `results/runtime/runtime_memory_results.csv` |
+| Mean runtime and memory by method and sample size | `results/runtime/runtime_memory_summary.csv` |
+| Figure 3: memory use | `figures/memory_usage_by_sample_size.png` |
+| Figure 4: runtime | `figures/runtime_by_sample_size.png` |
 
-## References
+### 4. Run the canine lymphoma analysis
 
-- [DESeq2 Bioconductor vignette](https://bioconductor.org/packages/release/bioc/vignettes/DESeq2/inst/doc/DESeq2.html)
-- [edgeR User's Guide](https://bioconductor.org/packages/release/bioc/vignettes/edgeR/inst/doc/edgeRUsersGuide.pdf)
-- [limma User's Guide](https://bioconductor.org/packages/release/bioc/vignettes/limma/inst/doc/usersguide.pdf)
-- [compcodeR Bioconductor package](https://bioconductor.org/packages/release/bioc/html/compcodeR.html)
-- [compcodeR Bioconductor vignette](https://www.bioconductor.org/packages/release/bioc/vignettes/compcodeR/inst/doc/compcodeR.html)
-- [GEO GSE196186 dataset](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE196186)
+After downloading the GEO count matrix and saving it at the required path, run:
+
+```r
+source("scripts/15_run_methods_on_canine_data.R")
+source("scripts/16_compare_canine_deg_counts.R")
+```
+
+Script 15 runs DESeq2, edgeR, and limma-voom on the same count matrix and group comparison. Script 16 counts rows that meet both project cutoffs: adjusted p-value or FDR below 0.05 and absolute log2 fold change of at least 1.5. It uses the method-specific result columns listed in the **Methods compared** table.
+
+| Paper item | Output |
+|---|---|
+| Full DESeq2 results | `results/canine_data/deseq2_canine_results.csv` |
+| Full edgeR results | `results/canine_data/edger_canine_results.csv` |
+| Full limma-voom results | `results/canine_data/limma_voom_canine_results.csv` |
+| Table 2: method comparison | `results/canine_data/canine_method_comparison.csv` |
+
+The canine dataset has no known DE labels. Its results compare method calls; they do not show which method is more accurate.
+
+## Script guide
+
+Scripts 01–03 check the input, software environment, and method workflows. Scripts 04–06 are an exploratory pilot analysis. Scripts 07–08 produce the simulated accuracy results used in the paper. Scripts 09–14 produce the runtime and memory results. Scripts 15–16 produce the canine analysis results.
+
+| Script | Purpose |
+|---|---|
+| `01_inspect_data.R` | Load and validate the canine count matrix and sample groups. |
+| `02_package_diagnostics.R` | Check R and package versions and package loading. |
+| `03_test_de_methods.R` | Smoke-test the three methods on a small synthetic dataset. |
+| `04_simulate_compcodeR.R` | Generate the exploratory pilot simulation. |
+| `05_run_methods_on_pilot.R` | Run each method on the pilot dataset. |
+| `06_calculate_pilot_metrics.R` | Calculate accuracy metrics for the pilot results. |
+| `07_run_accuracy_benchmark.R` | Run the formal simulated accuracy benchmark. |
+| `08_summarize_accuracy_results.R` | Summarize accuracy metrics and create precision and recall plots. |
+| `09_runtime_memory_benchmark_dataset.R` | Generate the runtime and memory datasets. |
+| `10_test_deseq2_runtime.R` | Run DESeq2 on one runtime dataset; called by Script 13. |
+| `11_test_edger_runtime.R` | Run edgeR on one runtime dataset; called by Script 13. |
+| `12_test_limma_voom_runtime.R` | Run limma-voom on one runtime dataset; called by Script 13. |
+| `13_run_runtime_memory_benchmark.R` | Run all 36 method-dataset combinations and save measurements. |
+| `14_summarize_runtime_memory_results.R` | Average runtime and memory results and create plots. |
+| `15_run_methods_on_canine_data.R` | Run all three methods on the canine count matrix. |
+| `16_compare_canine_deg_counts.R` | Apply the shared canine cutoffs and summarize DEG counts. |
+
+## Reproducibility and limitations
+
+- Run the scripts from the project root so relative file paths resolve correctly.
+- The simulation scripts set a seed for each dataset. Reusing the same scripts, settings, and software environment allows the simulated datasets to be regenerated.
+- Script 13 writes the runtime results table after each completed method run, so measurements from completed runs remain available if a later run fails.
+- Simulated data contain known DE labels; the canine data do not. Accuracy is evaluated only with the simulated data.
+- The accuracy simulation holds most settings constant while sample size changes. Its results do not cover every possible RNA-seq dataset or simulation design.
+- Runtime and memory measurements include process startup and data loading. They were collected on one computer and may differ with hardware, software, or system load.
+- The canine analysis uses a group-only model and does not account for the seven sample pairs described by GEO. A paired analysis should be evaluated before drawing stronger biological conclusions.
+- The filtering and annotation steps leading from the downloaded canine matrix to the smaller gene set reported in the published study could not be reproduced from the available project materials. The canine counts in this project use the downloaded matrix and the project’s cutoffs.
+
+## References and software resources
+
+- [R Project](https://www.r-project.org/)
+- [Bioconductor installation guide](https://bioconductor.org/install/) and [Bioconductor 3.22 release information](https://bioconductor.org/news/bioc_3_22_release/)
+- [DESeq2 paper](https://doi.org/10.1186/s13059-014-0550-8) and [Bioconductor vignette](https://bioconductor.org/packages/release/bioc/vignettes/DESeq2/inst/doc/DESeq2.html)
+- [edgeR paper](https://doi.org/10.1093/bioinformatics/btp616) and [User’s Guide](https://bioconductor.org/packages/release/bioc/vignettes/edgeR/inst/doc/edgeRUsersGuide.pdf)
+- [voom paper](https://doi.org/10.1186/gb-2014-15-2-r29), [limma User’s Guide](https://bioconductor.org/packages/release/bioc/vignettes/limma/inst/doc/usersguide.pdf), and [ggplot2 documentation](https://ggplot2.tidyverse.org/)
+- [compcodeR package](https://bioconductor.org/packages/release/bioc/html/compcodeR.html) and [vignette](https://bioconductor.org/packages/release/bioc/vignettes/compcodeR/inst/doc/compcodeR.html)
+- [GEO GSE196186](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE196186)
 - [Sheet et al. (2022) canine lymphoma study](https://pubmed.ncbi.nlm.nih.gov/35835403/)
